@@ -28,6 +28,9 @@ final class Module {
     final String id, title, cat;
     final Opt[] opts;
     boolean on;
+    // клавиша включения, 0 — не назначена
+    int key;
+    boolean down;
     // позиция на экране, только для элементов HUD
     int x, y, w, h;
     final boolean hud;

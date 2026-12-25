@@ -9,6 +9,8 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.DeathScreen;
+import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -23,6 +25,13 @@ public class NeronVisuals implements ClientModInitializer {
             Module.slider("Радиус", 3, 20, 1, 6, ""));
     static final Module SPRINT = new Module("sprint", "Sprint", "Player");
     static final Module RESPAWN = new Module("respawn", "Auto Respawn", "Player");
+
+    static final Module MAINMENU = new Module("mainmenu", "Главное меню", "HUD");
+    static {
+        MAINMENU.on = true;
+    }
+    // «Обычное меню» действует только до перезапуска игры
+    static boolean vanillaMenu;
 
     private KeyBinding menuKey;
 
@@ -52,8 +61,16 @@ public class NeronVisuals implements ClientModInitializer {
         while (menuKey.wasPressed()) {
             if (mc.currentScreen == null) mc.setScreen(new Menu(null));
         }
+        if (MAINMENU.on && !vanillaMenu && mc.currentScreen instanceof TitleScreen) mc.setScreen(new MainMenu());
         var p = mc.player;
         if (p == null || mc.world == null) return;
+
+        // клавиши, назначенные функциям в меню
+        for (Module m : Module.ALL) {
+            boolean down = m.key > 0 && InputUtil.isKeyPressed(mc.getWindow(), m.key);
+            if (down && !m.down && mc.currentScreen == null) toggle(m);
+            m.down = down;
+        }
 
         if (BRIGHT.on) p.addStatusEffect(new StatusEffectInstance(StatusEffects.NIGHT_VISION, 400, 0, false, false, false));
         if (SPRINT.on && mc.options.forwardKey.isPressed() && !p.isSneaking() && !p.horizontalCollision

@@ -3,19 +3,23 @@ package neron;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
 /** ЛКМ включает функцию, ПКМ открывает настройки поверх меню. */
 final class Menu extends Screen {
     private static final String[] CATS = {"Visuals", "HUD", "Player"};
-    private static final int W = 390, H = 230, PANEL = 200, ACCENT = 0xFF9B5CFF;
+    private static final int W = 440, H = 230, PANEL = 200, ACCENT = 0xFF5B7CFF;
+    private static final int CARD = 128, COL = 132, ROW = 29, GRID = 40, TOP = 36;
     private static String cat = "Visuals";
 
     private final long opened = System.currentTimeMillis();
     private Module settings;
     private Module.Opt sliding;
+    private Module binding;
 
     Menu(Module settings) {
         super(Text.literal("NeronVisuals"));
@@ -41,22 +45,43 @@ final class Menu extends Screen {
         ms.translate(0f, (1 - ease) * 30f);
 
         int x = left(), y = top();
-        Draw.round(ctx, x, y, W, H, 12, 0xE80E0E16);
-        ctx.drawTextWithShadow(textRenderer, "NeronVisuals", x + 12, y + 12, ACCENT);
+        Draw.round(ctx, x, y, W, H, 10, 0xE6121218);
+        // боковая полоса с разделами
+        Draw.round(ctx, x + 4, y + 4, 30, H - 8, 8, 0xFF1A1A22);
         for (int i = 0; i < CATS.length; i++) {
-            int cy = y + 34 + i * 26;
-            Draw.round(ctx, x + 8, cy, 86, 22, 7, CATS[i].equals(cat) ? ACCENT : 0xFF1A1A26);
-            ctx.drawTextWithShadow(textRenderer, CATS[i], x + 18, cy + 7, 0xFFFFFFFF);
+            int cy = y + 10 + i * 30;
+            boolean active = CATS[i].equals(cat);
+            Draw.round(ctx, x + 8, cy, 22, 22, 7, active ? ACCENT : 0xFF262630);
+            ctx.drawCenteredTextWithShadow(textRenderer, CATS[i].substring(0, 1), x + 19, cy + 7, 0xFFFFFFFF);
         }
+        // заголовок раздела
+        int title = textRenderer.getWidth(cat) + 16;
+        Draw.round(ctx, x + GRID, y + 8, title, 20, 7, 0xFF1E1E28);
+        ctx.drawTextWithShadow(textRenderer, cat, x + GRID + 8, y + 14, 0xFFFFFFFF);
+        String about = switch (cat) {
+            case "Visuals" -> "•••  Эффекты и красота";
+            case "HUD" -> "•••  Всё, что на экране";
+            default -> "•••  Помощь игроку";
+        };
+        Draw.round(ctx, x + GRID + title + 5, y + 8, textRenderer.getWidth(about) + 16, 20, 7, 0xFF1E1E28);
+        ctx.drawTextWithShadow(textRenderer, about, x + GRID + title + 13, y + 14, 0xFFB8B8C8);
+
         List<Module> list = shown();
         for (int i = 0; i < list.size(); i++) {
             Module m = list.get(i);
-            int cx = x + 104 + i % 2 * 140, cy = y + 34 + i / 2 * 30;
-            Draw.round(ctx, cx, cy, 136, 26, 8, over(mx, my, cx, cy, 136, 26) ? 0xFF262636 : 0xFF1A1A26);
-            ctx.drawTextWithShadow(textRenderer, m.title, cx + 10, cy + 9, 0xFFFFFFFF);
-            int sx = cx + 136 - 30;
-            Draw.round(ctx, sx, cy + 7, 24, 12, 6, m.on ? ACCENT : 0xFF444456);
-            Draw.round(ctx, sx + (m.on ? 13 : 1), cy + 8, 10, 10, 5, 0xFFFFFFFF);
+            int cx = x + GRID + i % 3 * COL, cy = y + TOP + i / 3 * ROW;
+            boolean hover = over(mx, my, cx, cy, CARD, 25);
+            int back = m.on ? (hover ? 0xFF6F8CFF : ACCENT) : (hover ? 0xFF2A2A36 : 0xFF1C1C25);
+            Draw.round(ctx, cx, cy, CARD, 25, 7, back);
+            ctx.drawTextWithShadow(textRenderer, m.title, cx + 6, cy + 9, m.on ? 0xFFFFFFFF : 0xFF9A9AAA);
+            // клавиша
+            String key = m == binding ? "..." : keyName(m.key);
+            int chip = textRenderer.getWidth(key) + 6, kx = cx + CARD - 25 - chip;
+            Draw.round(ctx, kx, cy + 6, chip, 13, 4, 0x60000000);
+            ctx.drawTextWithShadow(textRenderer, key, kx + 3, cy + 9, 0xFFDDDDEE);
+            int sx = cx + CARD - 21;
+            Draw.round(ctx, sx, cy + 8, 17, 9, 4, m.on ? 0xFFC8D4FF : 0xFF3A3A48);
+            Draw.round(ctx, sx + (m.on ? 9 : 1), cy + 9, 7, 7, 3, m.on ? 0xFFFFFFFF : 0xFF80808E);
         }
         if (settings != null) panel(ctx);
         ms.popMatrix();
@@ -122,21 +147,46 @@ final class Menu extends Screen {
             }
         }
         for (int i = 0; i < CATS.length; i++) {
-            if (over(mx, my, left() + 8, top() + 34 + i * 26, 86, 22)) {
+            if (over(mx, my, left() + 8, top() + 10 + i * 30, 22, 22)) {
                 cat = CATS[i];
                 settings = null;
+                binding = null;
                 return true;
             }
         }
         List<Module> list = shown();
         for (int i = 0; i < list.size(); i++) {
-            if (over(mx, my, left() + 104 + i % 2 * 140, top() + 34 + i / 2 * 30, 136, 26)) {
-                if (button == 1) settings = list.get(i);
-                else if (button == 0) NeronVisuals.toggle(list.get(i));
+            Module m = list.get(i);
+            int cx = left() + GRID + i % 3 * COL, cy = top() + TOP + i / 3 * ROW;
+            if (over(mx, my, cx, cy, CARD, 25)) {
+                int chip = textRenderer.getWidth(keyName(m.key)) + 6, kx = cx + CARD - 25 - chip;
+                if (button == 1) settings = m;
+                else if (button == 0 && over(mx, my, kx, cy + 6, chip, 13)) binding = m;
+                else if (button == 0) NeronVisuals.toggle(m);
                 return true;
             }
         }
         return super.mouseClicked(click, doubled);
+    }
+
+    private static String keyName(int key) {
+        if (key == 0) return "N/A";
+        String name = GLFW.glfwGetKeyName(key, 0);
+        return name == null ? "K" + key : name.toUpperCase();
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        if (binding != null) {
+            // Escape и Delete убирают клавишу
+            int key = input.key();
+            binding.key = key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_DELETE ? 0 : key;
+            binding.down = true;
+            binding = null;
+            Config.save();
+            return true;
+        }
+        return super.keyPressed(input);
     }
 
     private void slide(double mx) {

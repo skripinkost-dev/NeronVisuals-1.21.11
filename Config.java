@@ -23,6 +23,7 @@ final class Config {
         }
         for (Module m : Module.ALL) {
             m.on = Boolean.parseBoolean(P.getProperty(m.id, String.valueOf(m.on)));
+            m.key = number(m.id + ".key", 0);
             for (int i = 0; i < m.opts.length; i++) {
                 int v = number(m.id + "#" + i, m.opts[i].i);
                 if (v >= 0 && v < m.opts[i].values.length) m.opts[i].i = v;
@@ -45,6 +46,7 @@ final class Config {
     static void save() {
         for (Module m : Module.ALL) {
             P.setProperty(m.id, String.valueOf(m.on));
+            P.setProperty(m.id + ".key", String.valueOf(m.key));
             for (int i = 0; i < m.opts.length; i++) P.setProperty(m.id + "#" + i, String.valueOf(m.opts[i].i));
             if (m.hud) {
                 P.setProperty(m.id + ".x", String.valueOf(m.x));
