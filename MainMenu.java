@@ -112,16 +112,16 @@ final class MainMenu extends Screen {
         ms.pushMatrix();
         ms.translate((float) bx, (float) (buttonY(0) - 30));
         ms.scale(1.8f, 1.8f);
-        ctx.drawTextWithShadow(textRenderer, "✱ NERON", 0, 0, 0xFFE8ECFF);
+        Fonts.draw(ctx, "✱ NERON", 0, 0, 0xFFE8ECFF);
         ms.popMatrix();
         for (int i = 0; i < BUTTONS.length; i++) {
             boolean hover = over(mx, my, i);
             Draw.round(ctx, bx, buttonY(i), bw, 20, 6, hover ? 0xFF3A3A48 : 0xFF17171D);
-            ctx.drawCenteredTextWithShadow(textRenderer, BUTTONS[i], bx + bw / 2, buttonY(i) + 6, 0xFFFFFFFF);
+            Fonts.center(ctx, BUTTONS[i], bx + bw / 2, buttonY(i) + 6, 0xFFFFFFFF);
         }
-        ctx.drawCenteredTextWithShadow(textRenderer, "Текущий аккаунт: " + client.getSession().getUsername(),
+        Fonts.center(ctx, "Текущий аккаунт: " + client.getSession().getUsername(),
                 bx + bw / 2, buttonY(BUTTONS.length) + 4, 0xFF8A8A9A);
-        ctx.drawTextWithShadow(textRenderer, "Обычное меню", 6, height - 14, 0xFF77778A);
+        Fonts.draw(ctx, "Обычное меню", 6, height - 14, 0xFF77778A);
     }
 
     private boolean over(double mx, double my, int i) {

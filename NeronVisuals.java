@@ -39,6 +39,8 @@ public class NeronVisuals implements ClientModInitializer {
     public void onInitializeClient() {
         Hud.register();
         Effects.register();
+        Wardrobe.register();
+        Visuals.register();
         Config.load();
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.neronvisuals.menu", GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
@@ -89,6 +91,7 @@ public class NeronVisuals implements ClientModInitializer {
         }
         Hud.tick(mc);
         Effects.tick(mc);
+        Wardrobe.tick(mc);
     }
 
     static void toggle(Module m) {

@@ -1,5 +1,5 @@
 plugins { id 'fabric-loom' version '1.14-SNAPSHOT' }
-version = '3.2.1+1.21.11'
+version = '3.4.0+1.21.11'
 group = 'neron'
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.11'
@@ -11,14 +11,20 @@ java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
 // файлы, загруженные в корень репозитория, раскладываются по нужным папкам перед сборкой
-def place = { String dir, List<String> names ->
+def place = { String dir, List<String> names, List<String> skip = [] ->
     copy {
-        from(projectDir) { include names }
+        from(projectDir) {
+            include names
+            exclude skip
+        }
         into file(dir)
     }
 }
-place('src/main/java/neron', ['*.java'])
+place('src/main/java/neron', ['*.java'], ['*Mixin.java'])
+place('src/main/java/neron/mixin', ['*Mixin.java'])
+place('src/main/resources', ['neronvisuals.mixins.json'])
 place('src/main/resources', ['fabric.mod.json'])
 place('src/main/resources/assets/neronvisuals', ['sounds.json'])
 place('src/main/resources/assets/neronvisuals/sounds', ['*.ogg'])
 place('src/main/resources/assets/neronvisuals/lang', ['en_us.json', 'ru_ru.json'])
+place('src/main/resources/assets/neronvisuals/font', ['ui.json', 'inter.ttf', 'OFL.txt'])

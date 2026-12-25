@@ -2,6 +2,7 @@ package neron;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 
@@ -17,6 +18,10 @@ final class Hud {
             Module.choice("Расположение", "В столбик", "В строку"));
     static final Module KEYS = new Module("keys", "Keystrokes", "HUD", true, 6, 140, Module.size(), Module.color());
 
+    static final Module TARGET = new Module("thud", "Target HUD", "HUD", true, 200, 160, Module.size(), Module.color());
+    static final Module POTIONS = new Module("effects", "Зелья", "HUD", true, 6, 220, Module.size(), Module.color());
+
+    private static float shownHealth;
     private static Module dragged;
     private static double grabX, grabY;
     private static long tpsStart, tpsWorldTime;
@@ -54,6 +59,8 @@ final class Hud {
                     mc.player.getX(), mc.player.getY(), mc.player.getZ()));
             else if (m == ARMOR) armor(ctx, mc);
             else if (m == KEYS) keys(ctx, mc);
+            else if (m == TARGET) target(ctx, mc);
+            else if (m == POTIONS) potions(ctx, mc);
             ms.popMatrix();
         }
         Module cross = NeronVisuals.CROSS;
@@ -68,12 +75,63 @@ final class Hud {
         }
     }
 
+    /** тёмная панель с цветной рамкой */
+    private static void panel(DrawContext ctx, int w, int h, int accent) {
+        Draw.round(ctx, -1, -1, w + 2, h + 2, 8, accent & 0x70FFFFFF);
+        Draw.round(ctx, 0, 0, w, h, 7, 0xE8101018);
+    }
+
     private static void line(DrawContext ctx, MinecraftClient mc, Module m, String text) {
-        m.w = mc.textRenderer.getWidth(text) + 16;
+        int accent = Module.rgb(m.opts[1]);
+        m.w = Fonts.width(text) + 20;
         m.h = 18;
-        Draw.round(ctx, 0, 0, m.w, m.h, 7, 0xD0101018);
-        Draw.round(ctx, 4, 4, 2, 10, 1, Module.rgb(m.opts[1]));
-        ctx.drawTextWithShadow(mc.textRenderer, text, 10, 5, 0xFFFFFFFF);
+        panel(ctx, m.w, m.h, accent);
+        Draw.round(ctx, 5, 4, 3, 10, 1, accent);
+        Fonts.draw(ctx, text, 13, 5, 0xFFFFFFFF);
+    }
+
+    private static void target(DrawContext ctx, MinecraftClient mc) {
+        var t = Effects.target();
+        // в чате показываем себя, чтобы панель можно было перетащить
+        if (t == null && mc.currentScreen instanceof ChatScreen) t = mc.player;
+        TARGET.w = 140;
+        TARGET.h = 40;
+        if (t == null) return;
+        int accent = Module.rgb(TARGET.opts[1]);
+        float health = t.getHealth(), max = Math.max(1, t.getMaxHealth());
+        shownHealth += (health - shownHealth) * 0.12f;
+        panel(ctx, 140, 40, accent);
+        ItemStack held = t.getMainHandStack();
+        Draw.round(ctx, 6, 8, 24, 24, 6, 0xFF22222E);
+        if (held.isEmpty()) Fonts.center(ctx, "?", 18, 16, accent);
+        else ctx.drawItem(held, 10, 12);
+        String name = t.getName().getString();
+        while (name.length() > 1 && Fonts.width(name) > 98) name = name.substring(0, name.length() - 1);
+        Fonts.draw(ctx, name, 36, 7, 0xFFFFFFFF);
+        Fonts.draw(ctx, String.format("%.1f HP  •  %.1f м", health, mc.player.distanceTo(t)), 36, 18, 0xFFB8B8C8);
+        Draw.round(ctx, 36, 30, 98, 5, 2, 0xFF2A2A36);
+        int full = (int) (98 * Math.max(0, Math.min(1, shownHealth / max)));
+        if (full > 0) Draw.round(ctx, 36, 30, full, 5, 2, accent);
+    }
+
+    private static void potions(DrawContext ctx, MinecraftClient mc) {
+        List<String> rows = new ArrayList<>();
+        for (var effect : mc.player.getStatusEffects()) {
+            int seconds = effect.getDuration() / 20;
+            String level = effect.getAmplifier() > 0 ? " " + (effect.getAmplifier() + 1) : "";
+            String time = effect.getDuration() < 0 ? "∞" : String.format("%d:%02d", seconds / 60, seconds % 60);
+            rows.add(effect.getEffectType().value().getName().getString() + level + "  " + time);
+        }
+        if (rows.isEmpty()) {
+            if (!(mc.currentScreen instanceof ChatScreen)) return;
+            rows.add("Зелья");
+        }
+        int width = 60;
+        for (String row : rows) width = Math.max(width, Fonts.width(row) + 16);
+        POTIONS.w = width;
+        POTIONS.h = rows.size() * 12 + 8;
+        panel(ctx, POTIONS.w, POTIONS.h, Module.rgb(POTIONS.opts[1]));
+        for (int i = 0; i < rows.size(); i++) Fonts.draw(ctx, rows.get(i), 8, 5 + i * 12, 0xFFFFFFFF);
     }
 
     private static void watermark(DrawContext ctx, MinecraftClient mc) {
@@ -119,7 +177,7 @@ final class Hud {
 
     private static void key(DrawContext ctx, MinecraftClient mc, String name, int x, int y, int w, boolean down) {
         Draw.round(ctx, x, y, w, 20, 5, down ? Module.rgb(KEYS.opts[1]) : 0xD0101018);
-        ctx.drawCenteredTextWithShadow(mc.textRenderer, name, x + w / 2, y + 6, 0xFFFFFFFF);
+        Fonts.center(ctx, name, x + w / 2, y + 6, 0xFFFFFFFF);
     }
 
     private static Module at(double mx, double my) {

@@ -11,7 +11,7 @@ import java.util.List;
 
 /** ЛКМ включает функцию, ПКМ открывает настройки поверх меню. */
 final class Menu extends Screen {
-    private static final String[] CATS = {"Visuals", "HUD", "Player"};
+    private static final String[] CATS = {"Visuals", "Cosmetics", "HUD", "Player"};
     private static final int W = 440, H = 230, PANEL = 200, ACCENT = 0xFF5B7CFF;
     private static final int CARD = 128, COL = 132, ROW = 29, GRID = 40, TOP = 36;
     private static String cat = "Visuals";
@@ -52,19 +52,20 @@ final class Menu extends Screen {
             int cy = y + 10 + i * 30;
             boolean active = CATS[i].equals(cat);
             Draw.round(ctx, x + 8, cy, 22, 22, 7, active ? ACCENT : 0xFF262630);
-            ctx.drawCenteredTextWithShadow(textRenderer, CATS[i].substring(0, 1), x + 19, cy + 7, 0xFFFFFFFF);
+            Fonts.center(ctx, CATS[i].substring(0, 1), x + 19, cy + 7, 0xFFFFFFFF);
         }
         // заголовок раздела
-        int title = textRenderer.getWidth(cat) + 16;
+        int title = Fonts.width(cat) + 16;
         Draw.round(ctx, x + GRID, y + 8, title, 20, 7, 0xFF1E1E28);
-        ctx.drawTextWithShadow(textRenderer, cat, x + GRID + 8, y + 14, 0xFFFFFFFF);
+        Fonts.draw(ctx, cat, x + GRID + 8, y + 14, 0xFFFFFFFF);
         String about = switch (cat) {
             case "Visuals" -> "•••  Эффекты и красота";
             case "HUD" -> "•••  Всё, что на экране";
+            case "Cosmetics" -> "•••  Ножи, крылья, питомцы";
             default -> "•••  Помощь игроку";
         };
-        Draw.round(ctx, x + GRID + title + 5, y + 8, textRenderer.getWidth(about) + 16, 20, 7, 0xFF1E1E28);
-        ctx.drawTextWithShadow(textRenderer, about, x + GRID + title + 13, y + 14, 0xFFB8B8C8);
+        Draw.round(ctx, x + GRID + title + 5, y + 8, Fonts.width(about) + 16, 20, 7, 0xFF1E1E28);
+        Fonts.draw(ctx, about, x + GRID + title + 13, y + 14, 0xFFB8B8C8);
 
         List<Module> list = shown();
         for (int i = 0; i < list.size(); i++) {
@@ -73,12 +74,14 @@ final class Menu extends Screen {
             boolean hover = over(mx, my, cx, cy, CARD, 25);
             int back = m.on ? (hover ? 0xFF6F8CFF : ACCENT) : (hover ? 0xFF2A2A36 : 0xFF1C1C25);
             Draw.round(ctx, cx, cy, CARD, 25, 7, back);
-            ctx.drawTextWithShadow(textRenderer, m.title, cx + 6, cy + 9, m.on ? 0xFFFFFFFF : 0xFF9A9AAA);
+            Fonts.draw(ctx, m.title, cx + 6, cy + 9, m.on ? 0xFFFFFFFF : 0xFF9A9AAA);
             // клавиша
             String key = m == binding ? "..." : keyName(m.key);
-            int chip = textRenderer.getWidth(key) + 6, kx = cx + CARD - 25 - chip;
-            Draw.round(ctx, kx, cy + 6, chip, 13, 4, 0x60000000);
-            ctx.drawTextWithShadow(textRenderer, key, kx + 3, cy + 9, 0xFFDDDDEE);
+            int chip = Fonts.width(key) + 6, kx = cx + CARD - 25 - chip;
+            if (m.key != 0 || m == binding || hover) {
+                Draw.round(ctx, kx, cy + 6, chip, 13, 4, 0xE0101018);
+                Fonts.draw(ctx, key, kx + 3, cy + 9, 0xFFDDDDEE);
+            }
             int sx = cx + CARD - 21;
             Draw.round(ctx, sx, cy + 8, 17, 9, 4, m.on ? 0xFFC8D4FF : 0xFF3A3A48);
             Draw.round(ctx, sx + (m.on ? 9 : 1), cy + 9, 7, 7, 3, m.on ? 0xFFFFFFFF : 0xFF80808E);
@@ -93,25 +96,25 @@ final class Menu extends Screen {
         // настроек Watermark много, поэтому панель растёт вверх от нижнего края
         y = Math.min(y, top() + H - h - 4);
         Draw.round(ctx, x, y, PANEL, h, 10, 0xFF232334);
-        ctx.drawTextWithShadow(textRenderer, settings.title, x + 10, y + 9, ACCENT);
-        ctx.drawTextWithShadow(textRenderer, "x", x + PANEL - 14, y + 9, 0xFFFFFFFF);
+        Fonts.draw(ctx, settings.title, x + 10, y + 9, ACCENT);
+        Fonts.draw(ctx, "x", x + PANEL - 14, y + 9, 0xFFFFFFFF);
         if (settings.opts.length == 0) {
-            ctx.drawTextWithShadow(textRenderer, "Настроек нет", x + 10, y + 32, 0xFFAAAAAA);
+            Fonts.draw(ctx, "Настроек нет", x + 10, y + 32, 0xFFAAAAAA);
         }
         for (int i = 0; i < settings.opts.length; i++) {
             Module.Opt o = settings.opts[i];
             int oy = y + 26 + i * 20;
-            ctx.drawTextWithShadow(textRenderer, o.name, x + 10, oy + 5, 0xFFCCCCDD);
+            Fonts.draw(ctx, o.name, x + 10, oy + 5, 0xFFCCCCDD);
             if (o.slider) {
                 int sx = x + 90, sw = 56;
                 Draw.round(ctx, sx, oy + 7, sw, 4, 2, 0xFF444456);
                 int fill = sw * o.i / (o.values.length - 1);
                 Draw.round(ctx, sx, oy + 7, Math.max(4, fill), 4, 2, ACCENT);
                 Draw.round(ctx, sx + fill - 3, oy + 5, 7, 8, 3, 0xFFFFFFFF);
-                ctx.drawTextWithShadow(textRenderer, o.get(), x + 152, oy + 5, 0xFFFFFFFF);
+                Fonts.draw(ctx, o.get(), x + 152, oy + 5, 0xFFFFFFFF);
             } else {
                 int color = o.name.equals("Цвет") ? Module.rgb(o) : 0xFFFFFFFF;
-                ctx.drawTextWithShadow(textRenderer, o.get(), x + PANEL - 10 - textRenderer.getWidth(o.get()), oy + 5, color);
+                Fonts.draw(ctx, o.get(), x + PANEL - 10 - Fonts.width(o.get()), oy + 5, color);
             }
         }
     }
@@ -159,7 +162,7 @@ final class Menu extends Screen {
             Module m = list.get(i);
             int cx = left() + GRID + i % 3 * COL, cy = top() + TOP + i / 3 * ROW;
             if (over(mx, my, cx, cy, CARD, 25)) {
-                int chip = textRenderer.getWidth(keyName(m.key)) + 6, kx = cx + CARD - 25 - chip;
+                int chip = Fonts.width(keyName(m.key)) + 6, kx = cx + CARD - 25 - chip;
                 if (button == 1) settings = m;
                 else if (button == 0 && over(mx, my, kx, cy + 6, chip, 13)) binding = m;
                 else if (button == 0) NeronVisuals.toggle(m);

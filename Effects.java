@@ -92,6 +92,13 @@ final class Effects {
         WorldRenderEvents.AFTER_ENTITIES.register(Effects::render);
     }
 
+    /** последний, кого ударили, пока он жив и бой не закончился */
+    static LivingEntity target() {
+        boolean fresh = target != null && !target.isRemoved() && !target.isDead()
+                && System.currentTimeMillis() - targetTime < 4000;
+        return fresh ? target : null;
+    }
+
     static void tick(MinecraftClient mc) {
         if (lastWorld != mc.world) {
             lastWorld = mc.world;
