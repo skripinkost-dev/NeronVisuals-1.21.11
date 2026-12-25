@@ -1,9 +1,13 @@
 package neron;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 
 import java.util.ArrayList;
@@ -18,7 +22,7 @@ final class Hud {
             Module.choice("Расположение", "В столбик", "В строку"));
     static final Module KEYS = new Module("keys", "Keystrokes", "HUD", true, 6, 140, Module.size(), Module.color());
 
-    static final Module TARGET = new Module("thud", "Target HUD", "HUD", true, 200, 160, Module.size(), Module.color());
+    static final Module TARGET = new Module("targethud", "Target HUD", "HUD", true, 250, 150, Module.size(), Module.color());
     static final Module POTIONS = new Module("effects", "Зелья", "HUD", true, 6, 220, Module.size(), Module.color());
 
     private static float shownHealth;
@@ -29,7 +33,9 @@ final class Hud {
     private static String tps = "...";
 
     /** Нужен, чтобы функции создались до загрузки настроек. */
-    static void register() { }
+    static void register() {
+        TARGET.on = true;
+    }
 
     static void tick(MinecraftClient mc) {
         long now = System.nanoTime(), time = mc.world.getTime();
@@ -91,27 +97,44 @@ final class Hud {
     }
 
     private static void target(DrawContext ctx, MinecraftClient mc) {
-        var t = Effects.target();
-        // в чате показываем себя, чтобы панель можно было перетащить
+        LivingEntity t = Effects.target();
+        // без удара показываем того, на кого смотрим; в чате — себя, чтобы панель можно было перетащить
+        if (t == null && mc.targetedEntity instanceof LivingEntity looked) t = looked;
         if (t == null && mc.currentScreen instanceof ChatScreen) t = mc.player;
-        TARGET.w = 140;
-        TARGET.h = 40;
-        if (t == null) return;
+        TARGET.w = 160;
+        TARGET.h = 50;
+        if (t == null) {
+            shownHealth = 0;
+            return;
+        }
         int accent = Module.rgb(TARGET.opts[1]);
-        float health = t.getHealth(), max = Math.max(1, t.getMaxHealth());
-        shownHealth += (health - shownHealth) * 0.12f;
-        panel(ctx, 140, 40, accent);
-        ItemStack held = t.getMainHandStack();
-        Draw.round(ctx, 6, 8, 24, 24, 6, 0xFF22222E);
-        if (held.isEmpty()) Fonts.center(ctx, "?", 18, 16, accent);
-        else ctx.drawItem(held, 10, 12);
+        float health = t.getHealth() + t.getAbsorptionAmount(), max = Math.max(1, t.getMaxHealth());
+        shownHealth += (health - shownHealth) * 0.08f;
+        panel(ctx, 160, 50, accent);
+        var list = mc.getNetworkHandler();
+        PlayerListEntry entry = list == null || !(t instanceof PlayerEntity) ? null : list.getPlayerListEntry(t.getUuid());
+        if (entry != null) {
+            PlayerSkinDrawer.draw(ctx, entry.getSkinTextures(), 7, 9, 32);
+        } else {
+            Draw.round(ctx, 7, 9, 32, 32, 8, mix(accent, 0xFF101018, 0.65));
+            Fonts.center(ctx, "☠", 23, 21, 0xFFFFFFFF);
+        }
         String name = t.getName().getString();
-        while (name.length() > 1 && Fonts.width(name) > 98) name = name.substring(0, name.length() - 1);
-        Fonts.draw(ctx, name, 36, 7, 0xFFFFFFFF);
-        Fonts.draw(ctx, String.format("%.1f HP  •  %.1f м", health, mc.player.distanceTo(t)), 36, 18, 0xFFB8B8C8);
-        Draw.round(ctx, 36, 30, 98, 5, 2, 0xFF2A2A36);
-        int full = (int) (98 * Math.max(0, Math.min(1, shownHealth / max)));
-        if (full > 0) Draw.round(ctx, 36, 30, full, 5, 2, accent);
+        while (name.length() > 1 && Fonts.width(name) > 110) name = name.substring(0, name.length() - 1);
+        Fonts.draw(ctx, name, 45, 6, 0xFFFFFFFF);
+        Fonts.draw(ctx, String.format("%.1f HP  •  %.1f м", health, mc.player.distanceTo(t)), 45, 17, 0xFFB8B8C8);
+        ItemStack held = t.getMainHandStack();
+        if (!held.isEmpty()) ctx.drawItem(held, 140, 14);
+        // белая часть полоски догоняет после удара
+        int bar = 108;
+        Draw.round(ctx, 45, 33, bar, 9, 4, 0xFF272733);
+        int ghost = (int) (bar * Math.max(0, Math.min(1, shownHealth / max)));
+        int full = (int) (bar * Math.max(0, Math.min(1, health / max)));
+        if (ghost > 0) Draw.round(ctx, 45, 33, ghost, 9, 4, 0x90FFFFFF);
+        for (int i = 0; i < full; i++) {
+            int cut = i == 0 || i == full - 1 ? 2 : 0;
+            ctx.fill(45 + i, 33 + cut, 46 + i, 42 - cut, mix(accent, 0xFFFFFFFF, 0.45 * i / bar));
+        }
     }
 
     private static void potions(DrawContext ctx, MinecraftClient mc) {
@@ -134,10 +157,19 @@ final class Hud {
         for (int i = 0; i < rows.size(); i++) Fonts.draw(ctx, rows.get(i), 8, 5 + i * 12, 0xFFFFFFFF);
     }
 
+    private static int mix(int a, int b, double k) {
+        int r = (int) (((a >> 16) & 255) * (1 - k) + ((b >> 16) & 255) * k);
+        int g = (int) (((a >> 8) & 255) * (1 - k) + ((b >> 8) & 255) * k);
+        int c = (int) ((a & 255) * (1 - k) + (b & 255) * k);
+        return 0xFF000000 | r << 16 | g << 8 | c;
+    }
+
+    /** значок N, переливающееся название и отдельные плашки с данными */
     private static void watermark(DrawContext ctx, MinecraftClient mc) {
-        List<String> parts = new ArrayList<>();
+        int accent = Module.rgb(MARK.opts[1]);
+        double time = System.currentTimeMillis() / 500.0;
         var server = mc.getCurrentServerEntry();
-        if (MARK.opts[2].yes()) parts.add("NeronVisuals");
+        List<String> parts = new ArrayList<>();
         if (MARK.opts[3].yes()) parts.add(mc.getSession().getUsername());
         if (MARK.opts[4].yes()) parts.add(server == null ? "Одиночная игра" : server.address);
         if (MARK.opts[5].yes() && mc.getNetworkHandler() != null) {
@@ -146,7 +178,38 @@ final class Hud {
         }
         if (MARK.opts[6].yes()) parts.add(tps + " TPS");
         if (MARK.opts[7].yes()) parts.add(mc.getCurrentFps() + " FPS");
-        line(ctx, mc, MARK, parts.isEmpty() ? "NeronVisuals" : String.join("  •  ", parts));
+
+        panel(ctx, 20, 20, accent);
+        for (int i = 0; i < 16; i++) {
+            ctx.fill(2 + i, 2, 3 + i, 18, mix(accent, 0xFFFFFFFF, 0.25 + 0.25 * Math.sin(time + i * 0.25)) & 0xA0FFFFFF);
+        }
+        Fonts.center(ctx, "N", 10, 6, 0xFFFFFFFF);
+        int x = 24;
+        if (MARK.opts[2].yes()) {
+            String name = "NeronVisuals";
+            int w = Fonts.width(name) + 14;
+            chip(ctx, x, w, accent);
+            int cx = x + 7;
+            for (int i = 0; i < name.length(); i++) {
+                String letter = name.substring(i, i + 1);
+                Fonts.draw(ctx, letter, cx, 6, mix(accent, 0xFFFFFFFF, 0.5 + 0.5 * Math.sin(time - i * 0.5)));
+                cx += Fonts.width(letter);
+            }
+            x += Math.max(w, cx - x + 7) + 4;
+        }
+        for (String part : parts) {
+            int w = Fonts.width(part) + 14;
+            chip(ctx, x, w, accent);
+            Fonts.draw(ctx, part, x + 7, 6, 0xFFE8E8F0);
+            x += w + 4;
+        }
+        MARK.w = x - 4;
+        MARK.h = 20;
+    }
+
+    private static void chip(DrawContext ctx, int x, int w, int accent) {
+        Draw.round(ctx, x, 0, w, 20, 7, 0xE8101018);
+        ctx.fill(x + 7, 18, x + w - 7, 19, accent);
     }
 
     private static void armor(DrawContext ctx, MinecraftClient mc) {

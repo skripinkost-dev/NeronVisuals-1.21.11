@@ -13,7 +13,7 @@ import java.util.List;
 final class Menu extends Screen {
     private static final String[] CATS = {"Visuals", "Cosmetics", "HUD", "Player"};
     private static final int W = 440, H = 230, PANEL = 200, ACCENT = 0xFF5B7CFF;
-    private static final int CARD = 128, COL = 132, ROW = 29, GRID = 40, TOP = 36;
+    private static final int CARD = 128, COL = 132, ROW = 27, GRID = 40, TOP = 36;
     private static String cat = "Visuals";
 
     private final long opened = System.currentTimeMillis();

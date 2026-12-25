@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "neronvisuals",
-  "version": "3.4.0",
+  "version": "3.6.0",
   "name": "NeronVisuals",
   "environment": "client",
   "mixins": ["neronvisuals.mixins.json"],

@@ -62,6 +62,8 @@ final class Effects {
         final String type;
         final long start = System.currentTimeMillis();
         boolean boomed;
+        // куда смотрел игрок в момент убийства: по этому строится полёт
+        Vec3d ahead = new Vec3d(0, 0, 1);
 
         Kill(LivingEntity e, String type) {
             pos = new Vec3d(e.getX(), e.getY(), e.getZ());
@@ -131,7 +133,10 @@ final class Effects {
 
     private static void add(MinecraftClient mc, LivingEntity e) {
         String type = KILL.opts[0].get();
-        KILLS.add(new Kill(e, type));
+        Kill kill = new Kill(e, type);
+        double yaw = Math.toRadians(mc.player.getYaw());
+        kill.ahead = new Vec3d(-Math.sin(yaw), 0, Math.cos(yaw));
+        KILLS.add(kill);
         if (type.equals("Шахед")) {
             own(mc, "shahed");
         } else if (type.equals("ТЦК Бусик")) {
@@ -197,6 +202,7 @@ final class Effects {
             double t = Math.min(1, (now - k.start) / life(k.type));
             double size = number(KILL.opts[9]) / 100;
             int color = Module.rgb(KILL.opts[1]) & 0xFFFFFF;
+            burst(glow, k, now, color, size);
             switch (k.type) {
                 case "Шахед", "ПотужноЛіт" -> flight(mc, glow, out, matrices, k, t, size);
                 case "ТЦК Бусик" -> bus(glow, out, matrices, k, t, size, color);
@@ -206,6 +212,23 @@ final class Effects {
             }
         }
         matrices.pop();
+    }
+
+    /** вспышка, ударная волна и столб света в начале любого эффекта, кроме прилётов */
+    private static void burst(Glow glow, Kill kill, long now, int color, double size) {
+        double t = (now - kill.start) / 700.0;
+        if (t >= 1 || kill.type.equals("Шахед") || kill.type.equals("ПотужноЛіт")) return;
+        double fade = 1 - t, grow = 1 - fade * fade * fade;
+        Vec3d mid = kill.pos.add(0, kill.height * 0.5, 0);
+        glow.orb(mid, (0.4 + grow * 1.6) * size, color, 200 * fade * fade);
+        glow.orb(mid, (0.2 + grow * 0.6) * size, 0xFFFFFF, 230 * fade * fade);
+        glow.ring(kill.pos.add(0, 0.05, 0), grow * 3 * size, 0.18, color, 255 * fade);
+        for (int i = 0; i < 12; i++) glow.orb(kill.pos.add(0, i * 0.45 * grow, 0), 0.32 * fade * size, color, 170 * fade);
+        for (int i = 0; i < 24; i++) {
+            double a = i * 2.4, up = (i % 7) / 6.0;
+            Vec3d at = mid.add(Math.cos(a) * grow * 2.2 * size, (up - 0.3) * grow * 2 - t * t, Math.sin(a) * grow * 2.2 * size);
+            glow.star(at, 0.13 * fade * size, a + t * 9, color, 255 * fade);
+        }
     }
 
     /** ставит модель в точку pos носом по направлению dir */
@@ -228,15 +251,22 @@ final class Effects {
         double impact = shahed ? 5450.0 / 7100 : 0.55;
         if (t < impact) {
             double k = t / impact;
-            Vec3d start = hit.add(-18, 15, -11);
-            Vec3d pos = start.lerp(hit, k * (0.6 + 0.4 * k));
-            Vec3d dir = hit.subtract(start).normalize();
-            Shapes model = place(out, matrices, pos, dir, size * 1.3);
+            // дуга за целью: сначала сбоку и далеко впереди, потом пике в цель
+            Vec3d side = new Vec3d(-kill.ahead.z, 0, kill.ahead.x);
+            Vec3d start = hit.add(kill.ahead.multiply(13)).add(side.multiply(16)).add(0, 8, 0);
+            Vec3d bend = hit.add(kill.ahead.multiply(11)).add(side.multiply(-9)).add(0, 9, 0);
+            double q = k * (0.75 + 0.25 * k);
+            Vec3d pos = start.multiply((1 - q) * (1 - q)).add(bend.multiply(2 * (1 - q) * q)).add(hit.multiply(q * q));
+            Vec3d dir = bend.subtract(start).multiply(1 - q).add(hit.subtract(bend).multiply(q)).normalize();
+            Shapes model = place(out, matrices, pos, dir, size * (shahed ? 1.9 : 1.6));
             if (shahed) model.drone();
             else model.potuzhno(System.currentTimeMillis());
             matrices.pop();
             if (shahed) {
-                glow.orb(pos.subtract(dir.multiply(0.9 * size)), 0.3 * size, 0xFFA030, 180);
+                glow.orb(pos.subtract(dir.multiply(2.0 * size)), 0.3 * size, 0xFFA030, 180);
+                for (int i = 1; i <= 16; i++) {
+                    glow.orb(pos.subtract(dir.multiply((2 + i * 0.55) * size)), (0.18 + i * 0.025) * size, 0xB9B9B9, 110 * (1 - i / 17.0));
+                }
             } else {
                 // сине-жёлтый шлейф
                 for (int i = 1; i <= 14; i++) {

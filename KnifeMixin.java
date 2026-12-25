@@ -1,5 +1,6 @@
 package neron.mixin;
 
+import neron.Tweaks;
 import neron.Wardrobe;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.item.HeldItemRenderer;
@@ -18,6 +19,20 @@ public class KnifeMixin {
             at = @At("HEAD"), cancellable = true)
     private void neron$knife(LivingEntity entity, ItemStack stack, ItemDisplayContext mode, MatrixStack matrices,
                              OrderedRenderCommandQueue queue, int light, CallbackInfo ci) {
-        if (Wardrobe.knife(entity, stack, mode, matrices, queue)) ci.cancel();
+        // сдвиг и размер предмета в руке от первого лица
+        boolean first = mode.isFirstPerson();
+        matrices.push();
+        if (first) Tweaks.hand(matrices, mode.isLeftHand());
+        if (Wardrobe.knife(entity, stack, mode, matrices, queue)) {
+            matrices.pop();
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "renderItem(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;I)V",
+            at = @At("RETURN"))
+    private void neron$handEnd(LivingEntity entity, ItemStack stack, ItemDisplayContext mode, MatrixStack matrices,
+                               OrderedRenderCommandQueue queue, int light, CallbackInfo ci) {
+        matrices.pop();
     }
 }

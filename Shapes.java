@@ -59,16 +59,47 @@ final class Shapes {
         for (Vec3d p : new Vec3d[]{high2, high1}) buf.vertex(matrix, (float) p.x, (float) p.y, (float) p.z).color(bright);
     }
 
-    /** дрон-камикадзе: треугольное крыло, носом по +Z */
-    void drone() {
-        int body = 0x8A8F86, dark = 0x3E423C;
-        box(-0.09, -0.09, -0.7, 0.09, 0.09, 0.8, body);
-        box(-0.05, -0.05, 0.8, 0.05, 0.05, 0.98, dark);
-        for (int s = -1; s <= 1; s += 2) {
-            quad(v(0, 0, 0.55), v(s * 1.1, 0, -0.55), v(s * 1.1, 0, -0.75), v(0, 0, -0.6), shade(body, s > 0 ? 1.1 : 0.9));
-            box(s * 1.08, -0.16, -0.78, s * 1.12, 0.16, -0.52, dark);
+    /** труба вдоль оси Z; верх и низ могут быть разных цветов */
+    void tube(double cy, double z1, double z2, double r1, double r2, int top, int bottom) {
+        for (int i = 0; i < 20; i++) {
+            double a = i * Math.PI / 10, b = (i + 1) * Math.PI / 10, mid = (a + b) / 2;
+            int color = shade(Math.sin(mid) > -0.25 ? top : bottom, 0.85 + 0.3 * Math.sin(mid) + 0.08 * Math.cos(mid));
+            quad(v(Math.cos(a) * r1, cy + Math.sin(a) * r1, z1), v(Math.cos(b) * r1, cy + Math.sin(b) * r1, z1),
+                    v(Math.cos(b) * r2, cy + Math.sin(b) * r2, z2), v(Math.cos(a) * r2, cy + Math.sin(a) * r2, z2), color);
         }
-        box(-0.22, -0.02, -0.76, 0.22, 0.02, -0.72, dark);
+    }
+
+    /** винт из нескольких лопастей в плоскости z */
+    private void propeller(double cy, double z, double length, double width, int blades, double spin, int rgb) {
+        for (int i = 0; i < blades; i++) {
+            double a = spin + i * Math.PI * 2 / blades;
+            double dx = Math.cos(a), dy = Math.sin(a), px = -dy * width, py = dx * width;
+            quad(v(px, cy + py, z), v(-px, cy - py, z), v(dx * length - px, cy + dy * length - py, z),
+                    v(dx * length + px, cy + dy * length + py, z), shade(rgb, 1));
+        }
+        ball(0, cy, z, width * 1.3, width * 1.3, width * 1.3, rgb);
+    }
+
+    /** шахед: песочное треугольное крыло, круглый фюзеляж, тёмный нос и толкающий винт; носом по +Z */
+    void drone() {
+        int sand = 0xD2BD92, under = 0xB39E74, dark = 0x3B3A36;
+        tube(0, -0.85, 0.75, 0.13, 0.13, sand, under);
+        tube(0, 0.75, 1.05, 0.13, 0.09, sand, under);
+        tube(0, 1.05, 1.22, 0.09, 0.02, dark, dark);
+        for (int s = -1; s <= 1; s += 2) {
+            Vec3d nose = v(s * 0.1, 0.02, 0.8), tip = v(s * 1.55, 0.02, -0.6), back = v(s * 1.55, 0.02, -0.92),
+                    root = v(s * 0.1, 0.02, -0.75);
+            quad(nose, tip, back, root, shade(sand, s > 0 ? 1.08 : 0.98));
+            quad(nose.add(0, -0.05, 0), tip.add(0, -0.04, 0), back.add(0, -0.04, 0), root.add(0, -0.05, 0), shade(under, 0.85));
+            quad(nose, tip, tip.add(0, -0.04, 0), nose.add(0, -0.05, 0), shade(sand, 1.2));
+            // элероны и кили на концах крыльев
+            quad(v(s * 0.45, 0.024, -0.66), v(s * 1.35, 0.024, -0.79), v(s * 1.35, 0.024, -0.88), v(s * 0.45, 0.024, -0.76), shade(under, 0.9));
+            box(s * 1.52, -0.24, -0.98, s * 1.58, 0.28, -0.62, sand);
+        }
+        box(-0.035, 0.1, -0.2, 0.035, 0.17, 0.35, under);
+        box(-0.07, -0.19, -0.05, 0.07, -0.12, 0.25, dark);
+        tube(0, -0.98, -0.85, 0.06, 0.1, dark, dark);
+        propeller(0, -1.0, 0.42, 0.035, 2, System.currentTimeMillis() / 35.0, 0x2A2926);
     }
 
     void chunk(double s, int rgb) { box(-s, -s, -s, s, s, s, rgb); }
@@ -83,31 +114,31 @@ final class Shapes {
         for (int i = 0; i < 8; i++) quad(p, p, ring[i + 1], ring[i], color);
     }
 
-    /** ПотужноЛіт: сине-жёлтая бочка с крыльями и курицей-пилотом, носом по +Z */
+    /** ПотужноЛіт: сине-жёлтая бочка на досках-крыльях с большим чёрным винтом; носом по +Z */
     void potuzhno(long now) {
-        int blue = 0x0057B7, yellow = 0xFFD700;
-        for (int i = 0; i < 12; i++) {
-            double a = i * Math.PI / 6, b = (i + 1) * Math.PI / 6;
-            double x1 = Math.cos(a) * 0.38, y1 = Math.sin(a) * 0.38, x2 = Math.cos(b) * 0.38, y2 = Math.sin(b) * 0.38;
-            double light = 0.8 + 0.35 * Math.max(0, Math.sin(a));
-            int color = shade(Math.sin(a + Math.PI / 12) >= 0 ? blue : yellow, light);
-            quad(v(x1, y1, -0.65), v(x2, y2, -0.65), v(x2, y2, 0.65), v(x1, y1, 0.65), color);
-            quad(v(0, 0, 0.65), v(x1, y1, 0.65), v(x2, y2, 0.65), v(0, 0, 0.65), shade(yellow, 1));
-            quad(v(0, 0, -0.65), v(x1, y1, -0.65), v(x2, y2, -0.65), v(0, 0, -0.65), shade(blue, 0.7));
+        int blue = 0x1457C8, yellow = 0xFFD21E, wood = 0x55565C, iron = 0x26262B;
+        tube(0, -0.75, 0.7, 0.48, 0.48, blue, yellow);
+        for (double z : new double[]{-0.75, -0.3, 0.3, 0.66}) tube(0, z, z + 0.06, 0.5, 0.5, 0x0E3F93, 0xD9AE0A);
+        tube(0, 0.72, 0.76, 0.48, 0.1, blue, yellow);
+        tube(0, -0.75, -0.78, 0.48, 0.05, blue, yellow);
+        // нижнее крыло, стойки и хвост
+        box(-1.55, -0.62, -0.18, 1.55, -0.55, 0.28, wood);
+        box(-0.75, 0.56, -1.12, 0.75, 0.62, -0.82, wood);
+        for (int s = -1; s <= 1; s += 2) {
+            box(s * 0.25, -0.56, 0.0, s * 0.31, -0.36, 0.08, iron);
+            box(s * 0.2, 0.3, -1.0, s * 0.25, 0.58, -0.92, iron);
+            box(s * 0.2, 0.3, -1.0, s * 0.25, 0.36, -0.7, iron);
         }
-        box(-1.3, 0.3, -0.15, 1.3, 0.36, 0.2, yellow);
-        box(-1.32, 0.29, -0.16, -1.0, 0.37, 0.21, blue);
-        box(1.0, 0.29, -0.16, 1.32, 0.37, 0.21, blue);
-        double spin = now / 40.0;
-        for (int i = 0; i < 3; i++) {
-            double a = spin + i * Math.PI * 2 / 3;
-            quad(v(0, 0, 0.72), v(Math.cos(a - 0.12) * 0.6, Math.sin(a - 0.12) * 0.6, 0.72),
-                    v(Math.cos(a + 0.12) * 0.6, Math.sin(a + 0.12) * 0.6, 0.72), v(0, 0, 0.72), 0xFF303038);
-        }
-        box(-0.16, 0.34, -0.3, 0.16, 0.68, 0.02, 0xF2F2F2);
-        box(-0.12, 0.66, -0.1, 0.12, 0.94, 0.14, 0xFFFFFF);
-        box(-0.09, 0.72, 0.14, 0.09, 0.8, 0.26, 0xF0A020);
-        box(-0.03, 0.94, -0.04, 0.03, 1.02, 0.1, 0xD02828);
+        box(-0.03, 0.0, -1.1, 0.03, 0.56, -0.88, iron);
+        box(-0.05, -0.05, 0.74, 0.05, 0.05, 0.92, iron);
+        propeller(0, 0.93, 0.95, 0.07, 4, now / 45.0, 0x1B1B1F);
+        // открытая кабина с курицей-пилотом
+        ball(0, 0.46, -0.18, 0.24, 0.05, 0.3, 0x15161B);
+        ball(0, 0.6, -0.2, 0.16, 0.17, 0.16, 0xF4F4F4);
+        ball(0, 0.83, -0.12, 0.12, 0.12, 0.12, 0xFFFFFF);
+        cone(0, 0.93, -0.12, 0.04, 0.09, 0, 0xD82A2A);
+        ball(0, 0.8, 0.01, 0.05, 0.035, 0.07, 0xF0A020);
+        for (int s = -1; s <= 1; s += 2) ball(s * 0.075, 0.87, -0.02, 0.022, 0.022, 0.022, 0x101014);
     }
 
     /** бусик носом по +Z; door от 0 (закрыта) до 1 (открыта), roll — поворот колёс */

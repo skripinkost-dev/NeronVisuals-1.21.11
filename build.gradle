@@ -1,5 +1,5 @@
 plugins { id 'fabric-loom' version '1.14-SNAPSHOT' }
-version = '3.4.0+1.21.11'
+version = '3.6.0+1.21.11'
 group = 'neron'
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.11'

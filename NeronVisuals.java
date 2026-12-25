@@ -41,6 +41,8 @@ public class NeronVisuals implements ClientModInitializer {
         Effects.register();
         Wardrobe.register();
         Visuals.register();
+        Tweaks.register();
+        Screens.register();
         Config.load();
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.neronvisuals.menu", GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
