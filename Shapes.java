@@ -83,16 +83,6 @@ final class Shapes {
         for (int i = 0; i < 8; i++) quad(p, p, ring[i + 1], ring[i], color);
     }
 
-    void smoke(Vec3d p, Vec3d side, Vec3d up, double r, int alpha) {
-        Vec3d[] ring = new Vec3d[9];
-        for (int i = 0; i < 9; i++) {
-            double a = i * Math.PI / 4;
-            ring[i] = p.add(side.multiply(Math.cos(a) * r)).add(up.multiply(Math.sin(a) * r));
-        }
-        int color = Math.max(0, Math.min(255, alpha)) << 24 | 0x1E1B1A;
-        for (int i = 0; i < 8; i++) quad(p, p, ring[i + 1], ring[i], color);
-    }
-
     /** ПотужноЛіт: сине-жёлтая бочка с крыльями и курицей-пилотом, носом по +Z */
     void potuzhno(long now) {
         int blue = 0x0057B7, yellow = 0xFFD700;
