@@ -1,5 +1,5 @@
 plugins { id 'fabric-loom' version '1.14-SNAPSHOT' }
-version = '3.2.0+1.21.11'
+version = '3.2.1+1.21.11'
 group = 'neron'
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.11'
@@ -9,3 +9,16 @@ dependencies {
 }
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// файлы, загруженные в корень репозитория, раскладываются по нужным папкам перед сборкой
+def place = { String dir, List<String> names ->
+    copy {
+        from(projectDir) { include names }
+        into file(dir)
+    }
+}
+place('src/main/java/neron', ['*.java'])
+place('src/main/resources', ['fabric.mod.json'])
+place('src/main/resources/assets/neronvisuals', ['sounds.json'])
+place('src/main/resources/assets/neronvisuals/sounds', ['*.ogg'])
+place('src/main/resources/assets/neronvisuals/lang', ['en_us.json', 'ru_ru.json'])
